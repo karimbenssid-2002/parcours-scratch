@@ -1,7 +1,7 @@
 /** API exposée par public/scratch-editor/editor.html (window.scratchBridge, iframe de même origine). */
 export type ScratchBridge = {
   ready: boolean
-  mode: 'edit' | 'player'
+  mode: 'edit' | 'player' | 'lecture'
   load(url: string): Promise<void>
   getSb3(): Promise<Uint8Array<ArrayBuffer>>
   markSaved(): void

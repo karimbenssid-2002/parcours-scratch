@@ -26,11 +26,11 @@ export default async function CorrigePage({ params }: { params: Promise<{ activi
       <header>
         <p className="inline-block rounded-full bg-st-ok-bg px-3 py-[5px] text-[13px] font-semibold text-st-ok">Corrigé</p>
         <h1 className="font-display text-[40px] font-semibold leading-none">{activity.title}</h1>
-        <p className="mt-1 text-muted">Lance le corrigé avec le drapeau vert et compare-le à ton travail. Ton projet n’est pas modifié.</p>
+        <p className="mt-1 text-muted">Lis le code de chaque lutin, lance le corrigé avec le drapeau vert et compare-le à ton travail. Le corrigé ne peut pas être modifié et ton projet n’est pas touché.</p>
       </header>
       <p className="glass p-4 text-center font-semibold text-muted md:hidden">Pour voir le corrigé, utilise un ordinateur ou une tablette en mode paysage.</p>
       <div className="hidden md:block">
-        <ScratchEditor projectUrl={`/api/corrige/${activityId}`} mode="player" />
+        <ScratchEditor projectUrl={`/api/corrige/${activityId}`} mode="lecture" />
       </div>
     </div>
   )

@@ -17,7 +17,8 @@ export type ScratchEditorHandle = {
 
 type Props = {
   projectUrl: string
-  mode: 'edit' | 'player'
+  /** `lecture` : éditeur complet pour lire le code, blocs verrouillés et rien d'enregistrable (corrigé). */
+  mode: 'edit' | 'player' | 'lecture'
   onChangeState?: (hasChanges: boolean) => void
   onPhaseChange?: (phase: EditorPhase) => void
   /** Lecteur seul, à la taille de la scène (téléphone) : ni hauteur minimale ni réduction. */

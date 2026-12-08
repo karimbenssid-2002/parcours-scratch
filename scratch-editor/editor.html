@@ -4,6 +4,11 @@
   <meta charset="utf-8">
   <title>Éditeur Scratch</title>
   <style>html, body, #app { margin: 0; height: 100%; overflow: hidden; }</style>
+  <style id="lecture-seule" media="not all">
+    /* Lecture seule (corrigé) : ni palette de blocs ni bouton d'extensions, rien à ajouter au code. */
+    .blocklyToolbox, .blocklyToolboxDiv, .blocklyFlyout, .blocklyFlyoutScrollbar,
+    [class*="extension-button-container"] { display: none !important; }
+  </style>
 </head>
 <body>
   <div id="app"></div>
@@ -11,7 +16,12 @@
   <script src="scratch-gui-standalone.js"></script>
   <script>
     (function () {
-      var player = new URLSearchParams(location.search).get('mode') === 'player'
+      var mode = new URLSearchParams(location.search).get('mode')
+      var player = mode === 'player'
+      // Lecture seule (corrigé) : l'éditeur complet pour lire le code, mais les blocs ne peuvent être ni déplacés,
+      // ni modifiés, ni supprimés, ni ajoutés. Rien n'est jamais enregistré depuis ce mode.
+      var lecture = mode === 'lecture'
+      if (lecture) document.getElementById('lecture-seule').media = 'all'
       var G = window.GUI
       var app = document.getElementById('app')
       G.setAppElement(app)
@@ -21,6 +31,28 @@
       })
 
       function vm() { return state.store.getState().scratchGui.vm }
+
+      // L'espace de blocs n'est pas exposé par l'éditeur : on remonte de son conteneur (rendu par React) jusqu'au
+      // composant qui le porte.
+      function blocksWorkspace() {
+        var host = document.querySelector('.injectionDiv')
+        host = host && host.parentElement
+        if (!host) return null
+        var key = Object.keys(host).find(function (k) { return k.indexOf('__reactFiber$') === 0 })
+        for (var fiber = key && host[key]; fiber; fiber = fiber.return) {
+          var ws = fiber.stateNode && fiber.stateNode.workspace
+          if (ws && typeof ws.setIsReadOnly === 'function') return ws
+        }
+        return null
+      }
+      // Vrai une fois l'espace de blocs verrouillé (toujours vrai hors lecture seule).
+      function lockBlocks() {
+        if (!lecture) return true
+        var ws = blocksWorkspace()
+        if (!ws) return false
+        if (!ws.isReadOnly()) ws.setIsReadOnly(true)
+        return true
+      }
       var listeners = []
       var changed = false
       var loading = false
@@ -31,7 +63,7 @@
 
       var bridge = {
         ready: false,
-        mode: player ? 'player' : 'edit',
+        mode: player ? 'player' : lecture ? 'lecture' : 'edit',
         load: async function (url) {
           loading = true
           try {
@@ -49,6 +81,7 @@
         },
         getSb3: async function () {
           if (!loaded) throw new Error('Aucun projet chargé')
+          if (lecture) throw new Error('Projet en lecture seule')
           snapshotVersion = version
           var blob = await vm().saveProjectSb3()
           return new Uint8Array(await blob.arrayBuffer())
@@ -68,7 +101,9 @@
       }
 
       function whenReady() {
-        if (!vm()) return setTimeout(whenReady, 50)
+        if (!vm() || !lockBlocks()) return setTimeout(whenReady, 50)
+        // Verrou reposé à chaque changement de lutin (l'espace de blocs est rechargé).
+        if (lecture) vm().on('workspaceUpdate', lockBlocks)
         vm().on('PROJECT_CHANGED', function () {
           if (loading) return
           version++
