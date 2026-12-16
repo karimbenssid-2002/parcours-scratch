@@ -8,7 +8,7 @@ import { addAssignments, setAssignmentDue } from '@/lib/db/assignments'
 import { getProgress, recordSave, submitProgress } from '@/lib/db/progress'
 import { progress } from '@/lib/db/schema'
 import { closeOverdue, GRACE_MS } from '@/lib/deadlines/close'
-import { countUnseenNotices, listUnseenNotices, markNoticeSeen } from '@/lib/deadlines/notices'
+import { countUnseenNotices, listUnseenNotices, markAllNoticesSeen, markNoticeSeen } from '@/lib/deadlines/notices'
 import { eq } from 'drizzle-orm'
 
 const DUE = '2026-10-14T17:00:00.000Z'
@@ -100,6 +100,13 @@ describe('rendu automatique', () => {
     const [first] = await listUnseenNotices(db, prof.id)
     expect(await markNoticeSeen(db, prof.id, first.id)).toBe(true)
     expect(await countUnseenNotices(db, prof.id)).toBe(1)
+  })
+
+  it('« tout marquer comme vu » vide les alertes de l’enseignant', async () => {
+    const { db, prof } = await setup()
+    await closeOverdue(db, after(GRACE_MS))
+    expect(await markAllNoticesSeen(db, prof.id)).toBe(2)
+    expect(await countUnseenNotices(db, prof.id)).toBe(0)
   })
 })
 

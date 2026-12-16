@@ -31,5 +31,12 @@ export async function markNoticeSeen(db: DB, teacherId: string, noticeId: string
   return (await db.update(lateNotices).set({ seenAt: now().toISOString() })
     .where(and(eq(lateNotices.id, noticeId), eq(lateNotices.teacherId, teacherId), isNull(lateNotices.seenAt)))
     .returning({ id: lateNotices.id })).length === 1
+}
+
+/** Marque toutes les alertes non vues de l'enseignant comme vues ; renvoie leur nombre. */
+export async function markAllNoticesSeen(db: DB, teacherId: string): Promise<number> {
+  return (await db.update(lateNotices).set({ seenAt: now().toISOString() })
+    .where(and(eq(lateNotices.teacherId, teacherId), isNull(lateNotices.seenAt)))
+    .returning({ id: lateNotices.id })).length
 
 }

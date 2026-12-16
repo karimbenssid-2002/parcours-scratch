@@ -3,7 +3,6 @@ import { getDb } from '@/lib/db/client'
 import { countPendingRequests } from '@/lib/db/teacher-requests'
 import { countReviewQueue } from '@/lib/review/service'
 import { ensureClosed } from '@/lib/deadlines/ensure'
-import { countUnseenNotices } from '@/lib/deadlines/notices'
 import { AdminNav } from '@/components/layout/AdminNav'
 import { AdminMobileNav } from '@/components/layout/AdminMobileNav'
 import { InstallPrompt } from '@/components/pwa/InstallPrompt'
@@ -14,8 +13,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const db = getDb()
   await ensureClosed() // échéances passées rendues (les pages l'appellent aussi : rendu en parallèle)
   const pending = teacher.role === 'admin' ? await countPendingRequests(db) : 0
-  // Pastille « À valider » : défis envoyés + alertes de retard non vues.
-  const pendingReviews = (await countReviewQueue(db, teacher.id)) + (await countUnseenNotices(db, teacher.id))
+  // Pastille « À valider » : uniquement les défis envoyés, comme la page. Les alertes de retard (dont les
+  // « non rendu », qui n'ont rien à corriger) restent sur l'accueil : les compter ici bloquait la pastille.
+  const pendingReviews = await countReviewQueue(db, teacher.id)
   return (
     <div data-area="admin" className="md:flex">
       <AppSessionKeeper app="admin" />
