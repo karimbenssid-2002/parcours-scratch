@@ -6,7 +6,7 @@ import { addEmailsToClass, createClass } from '@/lib/db/classes'
 import { addToLevel, createActivity, setActivityStatus } from '@/lib/db/activities'
 import { deadlineExtensions } from '@/lib/db/schema'
 import {
-  addAssignments, addLevelParcours, effectiveDueAt, listClassAssignments, listPublishedStock, listStudentDefis,
+  addAssignments, addLevelParcours, effectiveDueAt, newestFirst, listClassAssignments, listPublishedStock, listStudentDefis,
   removeAssignment, setAssignmentDue, setAssignmentOrder, studentDeadline,
 } from '@/lib/db/assignments'
 
@@ -37,6 +37,30 @@ describe('échéance effective', () => {
     // date de classe repoussée après le délai accordé : l'élève garde la date la plus tardive
     expect(effectiveDueAt(['2026-10-25T10:00:00.000Z'], '2026-10-20T10:00:00.000Z')).toBe('2026-10-25T10:00:00.000Z')
     expect(effectiveDueAt([null], '2026-10-20T10:00:00.000Z')).toBeNull()
+  })
+})
+
+describe('ordre d’affichage côté élève', () => {
+  it('les défis donnés le plus récemment en haut ; un même lot garde l’ordre de la progression ; les défis sans date à la fin, du dernier au premier', () => {
+    const d = (number: number, assignedAt: string | null) => ({ number, assignedAt })
+    const items = [d(1, null), d(2, null), d(3, '2026-11-01T08:00:00.000Z'), d(4, '2026-11-01T08:00:00.000Z'), d(5, '2026-12-10T08:00:00.000Z')]
+    expect(newestFirst(items).map((i) => i.number)).toEqual([5, 3, 4, 2, 1])
+  })
+
+  it('les défis non commencés passent en premier, chaque groupe du plus récent au plus ancien', () => {
+    const d = (number: number, assignedAt: string | null) => ({ number, assignedAt })
+    const items = [d(1, null), d(2, null), d(3, '2026-11-01T08:00:00.000Z'), d(4, '2026-12-01T08:00:00.000Z'), d(5, '2026-12-10T08:00:00.000Z')]
+    const notStarted = new Set([1, 3])
+    expect(newestFirst(items, (i) => notStarted.has(i.number)).map((i) => i.number)).toEqual([3, 1, 5, 4, 2])
+  })
+
+  it('un défi ajouté plus tard porte une date plus récente', async () => {
+    const { db, c1, a, b, alice } = await setup()
+    await addAssignments(db, c1.id, [a])
+    await new Promise((r) => setTimeout(r, 5))
+    await addAssignments(db, c1.id, [b])
+    const defis = await listStudentDefis(db, alice.id)
+    expect(newestFirst(defis).map((x) => x.activityId)).toEqual([b, a])
   })
 })
 

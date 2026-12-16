@@ -1,0 +1,1 @@
+ALTER TABLE "class_activities" ADD COLUMN "assigned_at" text;

@@ -5,7 +5,7 @@ import type { ParcoursItem } from './activities'
 import type { Level } from '@/lib/levels'
 
 export type Assignment = { activityId: string; title: string; status: 'draft' | 'published'; position: number; dueAt: string | null; solutionShared: boolean; hasSolution: boolean }
-export type StudentDefi = ParcoursItem & { dueAt: string | null; solutionShared: boolean }
+export type StudentDefi = ParcoursItem & { dueAt: string | null; solutionShared: boolean; assignedAt: string | null }
 export type StockItem = { id: string; title: string; levels: Level[] }
 
 export async function listClassAssignments(db: DB, classId: string): Promise<Assignment[]> {
@@ -33,8 +33,9 @@ export async function addAssignmentsDetailed(db: DB, classId: string, activityId
     const [last] = await tx.select({ m: max(classActivities.position) }).from(classActivities).where(eq(classActivities.classId, classId))
     let position = last?.m ?? 0
     const added: string[] = []
+    const assignedAt = new Date().toISOString()
     for (const activityId of unique.filter((id) => published.has(id))) {
-      const inserted = (await tx.insert(classActivities).values({ classId, activityId, position: position + 1 }).onConflictDoNothing()
+      const inserted = (await tx.insert(classActivities).values({ classId, activityId, position: position + 1, assignedAt }).onConflictDoNothing()
         .returning({ activityId: classActivities.activityId })).length === 1
       if (inserted) { position++; added.push(activityId) }
     }
@@ -99,7 +100,7 @@ export async function listStudentDefis(db: DB, studentId: string): Promise<Stude
   const rows = await db.select({
     activityId: activities.id, title: activities.title, thumbnail: activities.thumbnail,
     position: classActivities.position, dueAt: classActivities.dueAt,
-    shared: classActivities.solutionShared, solutionPath: activityAutograde.solutionPath,
+    shared: classActivities.solutionShared, solutionPath: activityAutograde.solutionPath, assignedAt: classActivities.assignedAt,
   }).from(students)
     .innerJoin(classStudents, eq(classStudents.studentEmail, students.email))
     .innerJoin(classes, eq(classes.id, classStudents.classId))
@@ -109,19 +110,35 @@ export async function listStudentDefis(db: DB, studentId: string): Promise<Stude
     .where(eq(students.id, studentId))
   const extensions = new Map((await db.select().from(deadlineExtensions).where(eq(deadlineExtensions.studentId, studentId)))
     .map((e) => [e.activityId, e.dueAt]))
-  const grouped = new Map<string, { title: string; thumbnail: string | null; position: number; dues: (string | null)[]; shared: boolean }>()
+  const grouped = new Map<string, { title: string; thumbnail: string | null; position: number; dues: (string | null)[]; shared: boolean; assignedAt: string | null }>()
   for (const r of rows) {
     const g = grouped.get(r.activityId)
     const shared = r.shared && r.solutionPath !== null // corrigé partagé par au moins une de ses classes
-    if (g) { g.position = Math.min(g.position, r.position); g.dues.push(r.dueAt); g.shared ||= shared }
-    else grouped.set(r.activityId, { title: r.title, thumbnail: r.thumbnail, position: r.position, dues: [r.dueAt], shared })
+    if (g) {
+      g.position = Math.min(g.position, r.position); g.dues.push(r.dueAt); g.shared ||= shared
+      if (r.assignedAt && (!g.assignedAt || r.assignedAt > g.assignedAt)) g.assignedAt = r.assignedAt // donné le plus récemment par une de ses classes
+    } else grouped.set(r.activityId, { title: r.title, thumbnail: r.thumbnail, position: r.position, dues: [r.dueAt], shared, assignedAt: r.assignedAt })
   }
   return [...grouped.entries()]
     .sort(([, x], [, y]) => x.position - y.position || x.title.localeCompare(y.title, 'fr'))
     .map(([activityId, g], i) => ({
       activityId, title: g.title, thumbnail: g.thumbnail, section: 'defis' as const, number: i + 1,
-      dueAt: effectiveDueAt(g.dues, extensions.get(activityId) ?? null), solutionShared: g.shared,
+      dueAt: effectiveDueAt(g.dues, extensions.get(activityId) ?? null), solutionShared: g.shared, assignedAt: g.assignedAt,
     }))
+}
+
+/**
+ * Ordre d'affichage côté élève : les défis donnés le plus récemment en haut. Un lot donné en même temps garde
+ * l'ordre de la progression ; les défis sans date (donnés avant l'enregistrement des dates) suivent, du dernier au premier.
+ * Avec `firstOf`, les défis pour lesquels elle répond vrai (non commencés) passent avant les autres, chaque groupe dans cet ordre.
+ */
+export function newestFirst<T extends { assignedAt: string | null; number: number }>(items: T[], firstOf?: (item: T) => boolean): T[] {
+  return [...items].sort((a, b) => {
+    if (firstOf && firstOf(a) !== firstOf(b)) return firstOf(a) ? -1 : 1
+    if (a.assignedAt && b.assignedAt) return a.assignedAt === b.assignedAt ? a.number - b.number : b.assignedAt.localeCompare(a.assignedAt)
+    if (a.assignedAt || b.assignedAt) return a.assignedAt ? -1 : 1
+    return b.number - a.number
+  })
 }
 
 export async function studentDeadline(db: DB, studentId: string, activityId: string): Promise<{ visible: boolean; dueAt: string | null; number: number | null }> {

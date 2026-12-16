@@ -4,6 +4,7 @@ import { Archive, Blocks, Monitor, Pencil, Play, PartyPopper, Sparkles } from 'l
 import { requireStudent } from '@/lib/auth/session'
 import { getDb } from '@/lib/db/client'
 import { splitStudentDefis } from '@/lib/db/archives'
+import { newestFirst } from '@/lib/db/assignments'
 import { studentClasses } from '@/lib/db/classes'
 import { recentReviewsForStudent } from '@/lib/db/progress'
 import { now } from '@/lib/clock'
@@ -143,7 +144,7 @@ export default async function StudentHome() {
             ) : (
               <section aria-label="Liste des défis" className="glass overflow-hidden">
                 <ul>
-                  {active.map((item) => (
+                  {newestFirst(active, (i) => status(i.activityId) === 'not_started').map((item) => (
                     <li key={item.activityId}>
                       <ActivityCard item={item} status={status(item.activityId)} nowMs={nowMs}
                         highlighted={status(item.activityId) === 'in_progress' && step?.item.activityId === item.activityId}

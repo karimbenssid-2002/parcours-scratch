@@ -143,6 +143,7 @@ export const classActivities = pgTable(
     position: integer('position').notNull(),
     dueAt: text('due_at'), // échéance UTC ISO ; null = pas de date limite
     solutionShared: boolean('solution_shared').notNull().default(false), // corrigé visible des élèves
+    assignedAt: text('assigned_at'), // date où le défi a été donné (UTC ISO) ; null pour les défis donnés avant l'ajout de la colonne
   },
   (t) => [primaryKey({ columns: [t.classId, t.activityId] })],
 ).enableRLS()
