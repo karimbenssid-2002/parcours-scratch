@@ -175,6 +175,8 @@ export const progress = pgTable(
     autoSubmittedAt: text('auto_submitted_at'),
     // Dernière échéance traitée par closeOverdue : un rendu automatique n'a lieu qu'une fois par échéance.
     closedDueAt: text('closed_due_at'),
+    // Défi terminé rangé par l'élève dans « Défis archivés » (sinon automatique 7 jours après la fin : lib/progress/archive.ts).
+    archivedAt: text('archived_at'),
   },
   (t) => [uniqueIndex('progress_student_activity').on(t.studentId, t.activityId)],
 ).enableRLS()

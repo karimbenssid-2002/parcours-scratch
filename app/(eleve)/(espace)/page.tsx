@@ -1,11 +1,11 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { Blocks, Monitor, Pencil, Play, Sparkles } from 'lucide-react'
+import { Archive, Blocks, Monitor, Pencil, Play, PartyPopper, Sparkles } from 'lucide-react'
 import { requireStudent } from '@/lib/auth/session'
 import { getDb } from '@/lib/db/client'
-import { listStudentDefis } from '@/lib/db/assignments'
+import { splitStudentDefis } from '@/lib/db/archives'
 import { studentClasses } from '@/lib/db/classes'
-import { progressByActivity, recentReviewsForStudent } from '@/lib/db/progress'
+import { recentReviewsForStudent } from '@/lib/db/progress'
 import { now } from '@/lib/clock'
 import { nextDeadline } from '@/lib/deadlines/next'
 import { formatDue } from '@/lib/deadlines/time'
@@ -22,6 +22,7 @@ import { ensureClosed } from '@/lib/deadlines/ensure'
 import { RetentionNotice } from '@/components/layout/RetentionNotice'
 import { NotificationsToggle } from '@/components/pwa/NotificationsToggle'
 import { pushEnabled, vapidPublicKey } from '@/lib/push/config'
+import { archiveDefiAction } from './actions'
 
 export const metadata = { title: 'Mes défis' }
 
@@ -35,16 +36,17 @@ export default async function StudentHome() {
   const student = await requireStudent()
   await ensureClosed()
   const db = getDb()
-  const items = await listStudentDefis(db, student.id)
+  const nowMs = now().getTime()
+  // Accueil : seulement les défis à travailler ; les défis terminés partent dans « Défis archivés ».
+  const { active, archived, statuses, archivable } = await splitStudentDefis(db, student.id, nowMs)
+  const items = [...active, ...archived].sort((a, b) => a.number - b.number) // tout le parcours (barre de progression)
   const classes = await studentClasses(db, student.email)
-  const statuses = await progressByActivity(db, student.id)
   const recent = await recentReviewsForStudent(db, student.id, items.map((i) => i.activityId))
   const status = (id: string) => statuses.get(id) ?? 'not_started'
   const count = (s: string) => items.filter((i) => status(i.activityId) === s).length
   const validated = count('validated')
-  const nowMs = now().getTime()
-  const next = nextDeadline(items, statuses, nowMs)
-  const step = nextStep(items, statuses)
+  const next = nextDeadline(active, statuses, nowMs)
+  const step = nextStep(active, statuses)
   const stepNote = step && recent.find((r) => r.activityId === step.item.activityId)
   const levels = levelsLabel(classes.map((c) => c.level))
   const numbers = new Map(items.map((i) => [i.activityId, i.number]))
@@ -132,16 +134,30 @@ export default async function StudentHome() {
 
             {next && <div className="lg:hidden"><NextDeadlineCard next={next} nowMs={nowMs} /></div>}
             <h2 className="text-lg font-semibold md:hidden">Tous les défis</h2>
-            <section aria-label="Liste des défis" className="glass overflow-hidden">
-              <ul>
-                {items.map((item) => (
-                  <li key={item.activityId}>
-                    <ActivityCard item={item} status={status(item.activityId)} nowMs={nowMs}
-                      highlighted={status(item.activityId) === 'in_progress' && step?.item.activityId === item.activityId} />
-                  </li>
-                ))}
-              </ul>
-            </section>
+            {active.length === 0 ? (
+              <div className="glass p-8 text-center">
+                <PartyPopper className="mx-auto size-10 text-primary-soft" aria-hidden />
+                <p className="mt-3 text-2xl font-semibold">Aucun défi en cours</p>
+                <p className="text-muted">Tes défis terminés sont rangés dans « Défis archivés ».</p>
+              </div>
+            ) : (
+              <section aria-label="Liste des défis" className="glass overflow-hidden">
+                <ul>
+                  {active.map((item) => (
+                    <li key={item.activityId}>
+                      <ActivityCard item={item} status={status(item.activityId)} nowMs={nowMs}
+                        highlighted={status(item.activityId) === 'in_progress' && step?.item.activityId === item.activityId}
+                        onArchive={archivable.has(item.activityId) ? archiveDefiAction.bind(null, item.activityId) : undefined} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {archived.length > 0 && (
+              <Link href="/archives" className="flex items-center gap-2 font-semibold text-primary-ink hover:underline md:hidden">
+                <Archive className="size-[18px]" aria-hidden />Voir mes {archived.length} défi{archived.length > 1 ? 's' : ''} archivé{archived.length > 1 ? 's' : ''}
+              </Link>
+            )}
 
             <p className="flex items-start gap-2.5 rounded-xl bg-primary-wash p-3.5 text-sm font-medium text-primary-ink md:hidden">
               <Monitor className="mt-0.5 size-[18px] shrink-0" aria-hidden />Pour coder tes défis, utilise un ordinateur ou une tablette. Ici, tu suis ton avancement.

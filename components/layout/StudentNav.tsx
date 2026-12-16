@@ -2,7 +2,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Clapperboard, LayoutGrid, LogOut, UserRound } from 'lucide-react'
+import { Archive, Clapperboard, LayoutGrid, LogOut, UserRound } from 'lucide-react'
 import type { Theme } from '@/lib/ui/theme'
 import { Modulo } from './Modulo'
 import { ThemeToggle } from './ThemeToggle'
@@ -12,8 +12,9 @@ const tabOn = 'bg-primary-2 font-semibold text-white!'
 const iconBtn = 'grid size-10 shrink-0 cursor-pointer place-items-center rounded-[10px] bg-white/12 text-white transition hover:bg-white/20'
 
 /** Barre de navigation en haut, à l'encre bleue (sur téléphone : titre et thème ; les onglets sont en bas). */
-export function StudentNav({ firstName, theme }: { firstName: string; theme?: Theme }) {
+export function StudentNav({ firstName, theme, archivedCount = 0 }: { firstName: string; theme?: Theme; archivedCount?: number }) {
   const path = usePathname()
+  const onArchives = path.startsWith('/archives')
   const onDefis = path === '/' || path.startsWith('/defis')
   const onProfile = path.startsWith('/profil')
   const onTutos = path.startsWith('/tutos')
@@ -27,6 +28,12 @@ export function StudentNav({ firstName, theme }: { firstName: string; theme?: Th
         <span className="text-lg font-semibold md:hidden">Parcours Scratch</span>
         <Link href="/" aria-current={onDefis ? 'page' : undefined} className={`${tab} ${onDefis ? tabOn : ''} hidden md:flex`}>
           <LayoutGrid className="size-[18px]" aria-hidden /><span>Mes défis</span>
+        </Link>
+        <Link href="/archives" aria-current={onArchives ? 'page' : undefined}
+          aria-label={`Défis archivés (${archivedCount})`} className={`${tab} ${onArchives ? tabOn : ''} hidden md:flex`}>
+          <Archive className="size-[18px]" aria-hidden /><span>Défis archivés</span>
+          {/* Compteur rouge : nombre de défis archivés. */}
+          <span aria-hidden className="min-w-[22px] rounded-full bg-encre px-1.5 text-center text-[12.5px] font-semibold leading-[22px] text-white">{archivedCount}</span>
         </Link>
         <Link href="/tutos" aria-current={onTutos ? 'page' : undefined} className={`${tab} ${onTutos ? tabOn : ''} hidden md:flex`}>
           <Clapperboard className="size-[18px]" aria-hidden /><span>Tutos Scratch</span>

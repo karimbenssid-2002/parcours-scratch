@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { BookOpenCheck, Blocks, ChevronRight } from 'lucide-react'
+import { Archive, BookOpenCheck, Blocks, ChevronRight } from 'lucide-react'
 import type { StudentDefi } from '@/lib/db/assignments'
 import type { ProgressStatus } from '@/lib/db/schema'
 import { DueChip } from './DueChip'
@@ -18,7 +18,11 @@ const ACTION: Record<ProgressStatus, { label: string; cls: string }> = {
 }
 
 /** Une ligne de la liste « Mes défis » : n°, vignette, titre et échéance, statut, action. */
-export function ActivityCard({ item, status, nowMs, highlighted = false }: { item: StudentDefi; status: ProgressStatus; nowMs: number; highlighted?: boolean }) {
+export function ActivityCard({ item, status, nowMs, highlighted = false, onArchive }: {
+  item: StudentDefi; status: ProgressStatus; nowMs: number; highlighted?: boolean
+  /** Défi terminé (validé ou expiré) : bouton « Archiver » à côté de la ligne. */
+  onArchive?: () => Promise<void>
+}) {
   const action = ACTION[status]
   return (
     <div className={`flex items-stretch border-b border-line last:border-b-0 ${highlighted ? 'bg-surligne/18 shadow-[inset_4px_0_0_var(--color-surligne)]' : ''}`}>
@@ -49,6 +53,14 @@ export function ActivityCard({ item, status, nowMs, highlighted = false }: { ite
           className="hidden shrink-0 items-center gap-2 border-l border-line px-4 font-semibold text-primary-ink hover:bg-primary-wash/50 md:flex">
           <BookOpenCheck className="size-5" aria-hidden /><span className="hidden lg:inline">Corrigé</span>
         </Link>
+      )}
+      {onArchive && (
+        <form action={onArchive} className="flex shrink-0 border-l border-line">
+          <button type="submit" aria-label={`Archiver le défi ${item.title}`} title="Ranger ce défi dans « Défis archivés »"
+            className="flex cursor-pointer items-center gap-2 px-4 font-semibold text-muted transition hover:bg-primary-wash/50 hover:text-ink">
+            <Archive className="size-5" aria-hidden /><span className="hidden lg:inline">Archiver</span>
+          </button>
+        </form>
       )}
     </div>
   )
